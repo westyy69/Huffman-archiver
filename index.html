@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Huffman — архиватор данных</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#10141a;
+  --bg-grad:#0c0f14;
+  --panel:#171d26;
+  --panel-2:#1d2430;
+  --border:#2a323f;
+  --border-soft:#222a35;
+  --text:#eae7e0;
+  --text-dim:#8c96a6;
+  --text-faint:#5d6675;
+  --bit0:#4fd1c5;
+  --bit1:#ff7a45;
+  --good:#6bcf8e;
+  --warn:#e8c14a;
+  --bad:#e8617a;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:
+    radial-gradient(900px 500px at 85% -10%, rgba(255,122,69,0.08), transparent 60%),
+    radial-gradient(900px 600px at -10% 10%, rgba(79,209,197,0.07), transparent 60%),
+    var(--bg);
+  color:var(--text);
+  font-family:'Inter',sans-serif;
+  line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:'IBM Plex Mono',monospace;}
+h1,h2,h3,.disp{font-family:'Space Grotesk',sans-serif;}
+a{color:inherit;}
+
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px 80px;}
+
+/* ---------- header ---------- */
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:22px 24px;max-width:1180px;margin:0 auto;
+}
+.brand{display:flex;align-items:center;gap:12px;}
+.brand-mark{
+  width:34px;height:34px;border-radius:8px;
+  background:linear-gradient(135deg, var(--bit1), #c4451f);
+  display:flex;align-items:center;justify-content:center;
+  font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:13px;color:#15110c;
+  flex-shrink:0;
+}
+.brand-text{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:17px;letter-spacing:0.2px;}
+.brand-text span{color:var(--text-dim);font-weight:500;}
+.topbar-tag{font-size:13px;color:var(--text-faint);font-family:'IBM Plex Mono',monospace;display:none;}
+@media(min-width:720px){.topbar-tag{display:block;}}
+
+/* ---------- hero ---------- */
+.hero{padding:28px 0 8px;}
+.eyebrow{
+  font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:0.12em;
+  color:var(--bit0);text-transform:uppercase;margin:0 0 14px;
+  display:flex;align-items:center;gap:10px;
+}
+.eyebrow::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--bit0);box-shadow:0 0 0 4px rgba(79,209,197,0.15);}
+.hero h1{
+  font-size:clamp(30px,4.6vw,48px);line-height:1.06;margin:0 0 16px;font-weight:700;
+  letter-spacing:-0.01em;
+}
+.hero h1 em{font-style:normal;color:var(--bit1);}
+.hero p.lead{color:var(--text-dim);font-size:16px;max-width:560px;margin:0 0 28px;}
+
+.tree-stage{
+  border:1px solid var(--border);border-radius:14px;background:var(--panel);
+  padding:18px;position:relative;overflow:hidden;
+}
+.tree-stage-head{
+  display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;flex-wrap:wrap;gap:8px;
+}
+.tree-stage-head h3{margin:0;font-size:14px;font-weight:600;color:var(--text-dim);}
+.tree-stage-head .src-text{
+  font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--text-faint);
+  max-width:380px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+#treeSvgHero{width:100%;height:260px;display:block;}
+.node-leaf circle{fill:var(--panel-2);stroke:var(--bit1);stroke-width:1.6;}
+.node-internal circle{fill:var(--panel-2);stroke:var(--text-faint);stroke-width:1.3;}
+.node-label{font-family:'IBM Plex Mono',monospace;font-size:11px;fill:var(--text);text-anchor:middle;}
+.node-sub{font-family:'IBM Plex Mono',monospace;font-size:9px;fill:var(--text-faint);text-anchor:middle;}
+.edge-line{stroke:var(--border);stroke-width:1.4;}
+.edge-label-0{fill:var(--bit0);font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;}
+.edge-label-1{fill:var(--bit1);font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;}
+
+.bitstream{
+  margin-top:14px;padding:10px 12px;border-radius:10px;background:var(--bg-grad);
+  border:1px solid var(--border-soft);overflow:hidden;white-space:nowrap;
+}
+.bitstream span{font-family:'IBM Plex Mono',monospace;font-size:13px;letter-spacing:1px;}
+.bitstream .b0{color:var(--bit0);}
+.bitstream .b1{color:var(--bit1);}
+
+/* ---------- section shell ---------- */
+.section{margin-top:44px;}
+.section-head{margin-bottom:16px;}
+.section-head h2{font-size:21px;margin:0 0 6px;font-weight:600;}
+.section-head p{margin:0;color:var(--text-dim);font-size:14px;max-width:600px;}
+
+.grid2{display:grid;grid-template-columns:1fr;gap:18px;}
+@media(min-width:920px){.grid2{grid-template-columns:1fr 1fr;}}
+
+.card{
+  border:1px solid var(--border);border-radius:14px;background:var(--panel);padding:20px;
+}
+
+/* tabs */
+.tabs{display:flex;gap:6px;margin-bottom:14px;background:var(--bg-grad);padding:4px;border-radius:10px;border:1px solid var(--border-soft);width:fit-content;}
+.tab-btn{
+  border:none;background:transparent;color:var(--text-dim);font-family:'Inter',sans-serif;
+  font-size:13px;font-weight:600;padding:8px 16px;border-radius:7px;cursor:pointer;transition:all .15s ease;
+}
+.tab-btn.active{background:var(--panel-2);color:var(--text);}
+.tab-panel{display:none;}
+.tab-panel.active{display:block;}
+
+textarea{
+  width:100%;min-height:160px;resize:vertical;background:var(--bg-grad);
+  border:1px solid var(--border-soft);border-radius:10px;color:var(--text);
+  font-family:'IBM Plex Mono',monospace;font-size:13.5px;padding:14px;line-height:1.55;
+}
+textarea:focus{outline:none;border-color:var(--bit0);}
+textarea::placeholder{color:var(--text-faint);}
+
+.dropzone{
+  border:1.5px dashed var(--border);border-radius:12px;padding:34px 18px;text-align:center;
+  cursor:pointer;transition:border-color .15s ease, background .15s ease;background:var(--bg-grad);
+  display:block;
+}
+.visually-hidden-input{
+  position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+  clip:rect(0,0,0,0);white-space:nowrap;border:0;
+}
+.dropzone:hover,.dropzone.drag{border-color:var(--bit0);background:rgba(79,209,197,0.05);}
+.dropzone .dz-icon{font-size:26px;margin-bottom:8px;opacity:0.7;}
+.dropzone .dz-title{font-weight:600;font-size:14px;margin-bottom:4px;}
+.dropzone .dz-sub{font-size:12.5px;color:var(--text-faint);}
+.file-chip{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  margin-top:12px;padding:10px 14px;border-radius:10px;background:var(--bg-grad);
+  border:1px solid var(--border-soft);font-size:13px;
+}
+.file-chip .fname{font-family:'IBM Plex Mono',monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.file-chip button{background:none;border:none;color:var(--text-faint);cursor:pointer;font-size:13px;}
+.file-chip button:hover{color:var(--bad);}
+
+.row-actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;}
+.btn{
+  font-family:'Inter',sans-serif;font-weight:600;font-size:13.5px;border-radius:9px;
+  padding:11px 20px;border:1px solid transparent;cursor:pointer;transition:transform .08s ease, opacity .15s ease;
+  display:inline-flex;align-items:center;gap:8px;
+}
+.btn:active{transform:scale(0.97);}
+.btn:disabled{opacity:0.4;cursor:not-allowed;}
+.btn-primary{background:linear-gradient(135deg,var(--bit1),#c4451f);color:#1a1208;}
+.btn-secondary{background:var(--panel-2);color:var(--text);border-color:var(--border);}
+.btn-ghost{background:transparent;color:var(--text-dim);border-color:var(--border);}
+.btn-ghost:hover{color:var(--text);border-color:var(--text-faint);}
+
+/* stats */
+.stat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;}
+@media(min-width:560px){.stat-grid{grid-template-columns:repeat(4,1fr);}}
+.stat-box{background:var(--bg-grad);border:1px solid var(--border-soft);border-radius:10px;padding:14px;}
+.stat-box .val{font-family:'Space Grotesk',sans-serif;font-size:21px;font-weight:600;}
+.stat-box .lab{font-size:11.5px;color:var(--text-faint);margin-top:3px;text-transform:uppercase;letter-spacing:0.04em;}
+.stat-box .val.good{color:var(--good);}
+.stat-box .val.bad{color:var(--bad);}
+
+.gauge-wrap{margin-top:16px;}
+.gauge-top{display:flex;justify-content:space-between;font-size:12.5px;color:var(--text-dim);margin-bottom:6px;}
+.gauge-bar{height:8px;border-radius:6px;background:var(--bg-grad);border:1px solid var(--border-soft);overflow:hidden;}
+.gauge-fill{height:100%;background:linear-gradient(90deg,var(--bit0),var(--good));border-radius:6px;transition:width .4s ease;}
+
+/* code table */
+.code-table-wrap{max-height:260px;overflow-y:auto;border:1px solid var(--border-soft);border-radius:10px;}
+table.code-table{width:100%;border-collapse:collapse;font-family:'IBM Plex Mono',monospace;font-size:12.5px;}
+table.code-table th{
+  text-align:left;padding:9px 12px;color:var(--text-faint);font-weight:500;font-size:11px;
+  text-transform:uppercase;letter-spacing:0.04em;position:sticky;top:0;background:var(--panel-2);
+}
+table.code-table td{padding:7px 12px;border-top:1px solid var(--border-soft);}
+table.code-table .code-bits .b0{color:var(--bit0);}
+table.code-table .code-bits .b1{color:var(--bit1);}
+table.code-table tr:hover td{background:rgba(255,255,255,0.02);}
+.sym-cell{color:var(--text);}
+.sym-cell .raw{color:var(--text-faint);font-size:11px;}
+
+/* history */
+.history-list{display:flex;flex-direction:column;gap:8px;max-height:200px;overflow-y:auto;}
+.history-item{
+  font-size:12.5px;display:flex;justify-content:space-between;gap:10px;
+  padding:9px 12px;border-radius:8px;background:var(--bg-grad);border:1px solid var(--border-soft);
+}
+.history-item .h-action{color:var(--text-dim);}
+.history-item .h-delta{font-family:'IBM Plex Mono',monospace;font-weight:600;}
+.history-empty{color:var(--text-faint);font-size:13px;padding:8px 2px;}
+
+.preview-box{
+  margin-top:14px;background:var(--bg-grad);border:1px solid var(--border-soft);border-radius:10px;
+  padding:12px 14px;font-family:'IBM Plex Mono',monospace;font-size:12.5px;color:var(--text-dim);
+  max-height:160px;overflow:auto;white-space:pre-wrap;word-break:break-word;
+}
+
+.toast{
+  position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);
+  background:var(--panel-2);border:1px solid var(--border);color:var(--text);
+  padding:12px 18px;border-radius:10px;font-size:13.5px;box-shadow:0 8px 30px rgba(0,0,0,0.4);
+  opacity:0;transition:all .25s ease;pointer-events:none;z-index:50;display:flex;align-items:center;gap:8px;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+.toast.error{border-color:var(--bad);}
+.toast.success{border-color:var(--good);}
+
+footer{margin-top:60px;padding-top:24px;border-top:1px solid var(--border-soft);color:var(--text-faint);font-size:12.5px;}
+footer .fact{margin-top:10px;color:var(--text-dim);}
+footer b{color:var(--text);}
+
+@media(prefers-reduced-motion: reduce){
+  *{transition:none !important;}
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-mark">01</div>
+    <div class="brand-text">HUFFMAN <span>/ архиватор</span></div>
+  </div>
+  <div class="topbar-tag">сжатие без потерь · на основе частот символов</div>
+</div>
+
+<div class="wrap">
+
+  <section class="hero">
+    <p class="eyebrow">Live · дерево строится в реальном времени</p>
+    <h1>Сжатие текста и файлов<br>по алгоритму <em>Хаффмана</em></h1>
+    <p class="lead">Чем чаще встречается символ — тем короче его код. Введите текст ниже или загрузите файл: дерево префиксных кодов и битовый поток перестраиваются на лету, без потери информации.</p>
+
+    <div class="tree-stage">
+      <div class="tree-stage-head">
+        <h3>Дерево префиксных кодов</h3>
+        <div class="src-text mono" id="heroSrcLabel">введите текст…</div>
+      </div>
+      <svg id="treeSvgHero" viewBox="0 0 1000 260" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="bitstream mono" id="bitstreamPreview"><span class="b0">…</span></div>
+    </div>
+  </section>
+
+  <!-- ===================== COMPRESS ===================== -->
+  <section class="section" id="compress-section">
+    <div class="section-head">
+      <h2>Сжать</h2>
+      <p>Текст кодируется как UTF‑8 байты, файл — как есть. Алфавит не больше 256 символов, поэтому дерево строится мгновенно даже для крупных файлов.</p>
+    </div>
+
+    <div class="card">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="text">Текст</button>
+        <button class="tab-btn" data-tab="file">Файл</button>
+      </div>
+
+      <div class="tab-panel active" data-panel="text">
+        <textarea id="textInput" placeholder="Вставьте или напишите текст для сжатия…">Это пример текста для архивации методом Хаффмана. Чем чаще буква — тем короче её код.</textarea>
+      </div>
+
+      <div class="tab-panel" data-panel="file">
+        <label class="dropzone" id="dropzone" for="fileInput">
+          <div class="dz-icon">⇪</div>
+          <div class="dz-title">Перетащите файл сюда</div>
+          <div class="dz-sub">или нажмите, чтобы выбрать — любой тип файла</div>
+        </label>
+        <input type="file" id="fileInput" class="visually-hidden-input">
+        <div class="file-chip" id="fileChip" style="display:none">
+          <span class="fname mono" id="fileChipName"></span>
+          <button id="fileChipRemove">убрать ✕</button>
+        </div>
+      </div>
+
+      <div class="row-actions">
+        <button class="btn btn-primary" id="compressBtn">Сжать и скачать .huff</button>
+        <button class="btn btn-ghost" id="randomizeBtn">Пример текста</button>
+      </div>
+
+      <div class="stat-grid" style="margin-top:20px;">
+        <div class="stat-box"><div class="val mono" id="statOriginal">0 Б</div><div class="lab">Исходный размер</div></div>
+        <div class="stat-box"><div class="val mono" id="statCompressed">0 Б</div><div class="lab">После сжатия</div></div>
+        <div class="stat-box"><div class="val mono good" id="statSavings">0%</div><div class="lab">Экономия места</div></div>
+        <div class="stat-box"><div class="val mono" id="statUnique">0</div><div class="lab">Уникальных символов</div></div>
+      </div>
+
+      <div class="gauge-wrap">
+        <div class="gauge-top">
+          <span>Эффективность кода (среднее число бит / символ против энтропии Шеннона)</span>
+          <span class="mono" id="effLabel">—</span>
+        </div>
+        <div class="gauge-bar"><div class="gauge-fill" id="effFill" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <div class="grid2" style="margin-top:18px;">
+      <div class="card">
+        <h3 style="margin-top:0;font-size:15px;">Таблица кодов</h3>
+        <div class="code-table-wrap">
+          <table class="code-table">
+            <thead><tr><th>Символ</th><th>Частота</th><th>Код</th><th>Бит</th></tr></thead>
+            <tbody id="codeTableBody"><tr><td colspan="4" style="color:var(--text-faint);padding:14px 12px;">Нет данных</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;font-size:15px;">Журнал операций</h3>
+        <div class="history-list" id="historyList">
+          <div class="history-empty">Здесь появятся ваши сжатия и распаковки за сессию.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== DECOMPRESS ===================== -->
+  <section class="section" id="decompress-section">
+    <div class="section-head">
+      <h2>Распаковать</h2>
+      <p>Загрузите файл формата <span class="mono">.huff</span>, созданный этим архиватором — он восстановит исходные данные и имя файла побитово, без потерь.</p>
+    </div>
+    <div class="card">
+      <label class="dropzone" id="dropzoneDecomp" for="fileInputDecomp">
+        <div class="dz-icon">⇩</div>
+        <div class="dz-title">Перетащите .huff файл сюда</div>
+        <div class="dz-sub">или нажмите, чтобы выбрать</div>
+      </label>
+      <input type="file" id="fileInputDecomp" accept=".huff" class="visually-hidden-input">
+      <div class="file-chip" id="fileChipDecomp" style="display:none">
+        <span class="fname mono" id="fileChipDecompName"></span>
+        <button id="fileChipDecompRemove">убрать ✕</button>
+      </div>
+
+      <div class="row-actions">
+        <button class="btn btn-primary" id="decompressBtn" disabled>Распаковать и скачать</button>
+      </div>
+
+      <div id="decompResult" style="display:none;">
+        <div class="stat-grid" style="margin-top:18px;">
+          <div class="stat-box"><div class="val mono" id="dStatSize">0 Б</div><div class="lab">Восстановлено</div></div>
+          <div class="stat-box"><div class="val mono" id="dStatName">—</div><div class="lab">Имя файла</div></div>
+        </div>
+        <div class="preview-box" id="decompPreview"></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div>Формат файла собственный (<span class="mono">HUF2</span>): заголовок с длиной и именем, затем сериализованное дерево и битовый поток кодов — без таблицы Хаффмана «по образцу», дерево восстанавливается из самого файла.</div>
+    <div class="fact">💡 <b>Факт:</b> Дэвид Хаффман придумал этот алгоритм в 1952 году как студент MIT, выполняя курсовую работу — вместо того, чтобы сдать стандартное задание, он нашёл доказательство, что его метод оптимален, и научный руководитель разрешил ему не сдавать финальный экзамен.</div>
+  </footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================
+   HUFFMAN CORE ENGINE
+   ========================================================= */
+class BitWriter {
+  constructor(){ this.bytes=[]; this.cur=0; this.curBits=0; }
+  writeBit(b){ this.cur=(this.cur<<1)|(b&1); this.curBits++; if(this.curBits===8){ this.bytes.push(this.cur); this.cur=0; this.curBits=0; } }
+  writeBits(str){ for(let i=0;i<str.length;i++) this.writeBit(str.charCodeAt(i)===49?1:0); }
+  writeByteValue(v){ for(let i=7;i>=0;i--) this.writeBit((v>>i)&1); }
+  finish(){ if(this.curBits>0){ this.cur = this.cur << (8-this.curBits); this.bytes.push(this.cur); this.cur=0; this.curBits=0; } return new Uint8Array(this.bytes); }
+}
+class BitReader {
+  constructor(bytes, startByte=0){ this.bytes=bytes; this.pos=startByte*8; }
+  readBit(){ const byteIndex=this.pos>>3; const bitIndex=7-(this.pos%8); const bit=(this.bytes[byteIndex]>>bitIndex)&1; this.pos++; return bit; }
+  readByteValue(){ let v=0; for(let i=0;i<8;i++) v=(v<<1)|this.readBit(); return v; }
+}
+function buildTree(freqArr){
+  let nodes = freqArr.map(f=>({symbol:f.symbol,freq:f.freq,left:null,right:null}));
+  if(nodes.length===1) return nodes[0];
+  let seq = 0;
+  nodes.forEach(n=>n._seq=seq++);
+  while(nodes.length>1){
+    nodes.sort((a,b)=> a.freq-b.freq || a._seq-b._seq );
+    const a=nodes.shift(), b=nodes.shift();
+    nodes.push({symbol:null,freq:a.freq+b.freq,left:a,right:b,_seq:seq++});
+  }
+  return nodes[0];
+}
+function generateCodes(node, prefix, map){
+  if(!node.left && !node.right){ map.set(node.symbol, prefix||'0'); return; }
+  if(node.left) generateCodes(node.left, prefix+'0', map);
+  if(node.right) generateCodes(node.right, prefix+'1', map);
+}
+function serializeTree(node, bw){
+  if(!node.left && !node.right){ bw.writeBit(1); bw.writeByteValue(node.symbol); }
+  else { bw.writeBit(0); serializeTree(node.left,bw); serializeTree(node.right,bw); }
+}
+function deserializeTree(br){
+  const bit=br.readBit();
+  if(bit===1){ const sym=br.readByteValue(); return {symbol:sym,left:null,right:null}; }
+  const left=deserializeTree(br), right=deserializeTree(br);
+  return {symbol:null,left,right};
+}
+function writeUint32(arr,val){ arr.push((val>>>24)&255,(val>>>16)&255,(val>>>8)&255,val&255); }
+function readUint32(bytes,off){ return (bytes[off]<<24 | bytes[off+1]<<16 | bytes[off+2]<<8 | bytes[off+3])>>>0; }
+
+function huffCompress(bytes, filename=''){
+  const total=bytes.length;
+  const header=[];
+  header.push(72,85,70,50); // magic "HUF2"
+  writeUint32(header,total);
+  const nameBytes = new TextEncoder().encode(filename).slice(0,255);
+  header.push(nameBytes.length);
+  for(const b of nameBytes) header.push(b);
+
+  if(total===0){
+    const fb = new Uint8Array(header);
+    return { fileBytes: fb, stats:{originalSize:0,compressedSize:fb.length,unique:0,avgLen:0,entropy:0,freqArr:[],codes:new Map(),root:null} };
+  }
+  const freqMap=new Map();
+  for(const b of bytes) freqMap.set(b,(freqMap.get(b)||0)+1);
+  const freqArr=[...freqMap.entries()].map(([symbol,freq])=>({symbol,freq})).sort((a,b)=>b.freq-a.freq);
+
+  let bodyBytes, mode, codes=new Map(), root=null;
+  if(freqArr.length===1){
+    mode=1;
+    bodyBytes=new Uint8Array([mode, freqArr[0].symbol]);
+    codes.set(freqArr[0].symbol,'0');
+    root={symbol:freqArr[0].symbol,freq:freqArr[0].freq,left:null,right:null};
+  } else {
+    mode=2;
+    root=buildTree(freqArr);
+    generateCodes(root,'',codes);
+    const bw=new BitWriter();
+    serializeTree(root,bw);
+    for(const b of bytes) bw.writeBits(codes.get(b));
+    const data=bw.finish();
+    bodyBytes=new Uint8Array(1+data.length);
+    bodyBytes[0]=mode;
+    bodyBytes.set(data,1);
+  }
+  const fileBytes=new Uint8Array(header.length+bodyBytes.length);
+  fileBytes.set(header,0);
+  fileBytes.set(bodyBytes,header.length);
+
+  let entropy=0, avgLen=0;
+  for(const {symbol,freq} of freqArr){
+    const p=freq/total;
+    entropy += -p*Math.log2(p);
+    avgLen += p*codes.get(symbol).length;
+  }
+  return { fileBytes, stats:{originalSize:total, compressedSize:fileBytes.length, unique:freqArr.length, avgLen, entropy, codes, freqArr, root} };
+}
+
+function huffDecompress(fileBytes){
+  if(fileBytes.length<9 || !(fileBytes[0]===72&&fileBytes[1]===85&&fileBytes[2]===70&&fileBytes[3]===50)){
+    throw new Error('Это не похоже на файл .huff (неверная подпись формата)');
+  }
+  const originalLength=readUint32(fileBytes,4);
+  const nameLen=fileBytes[8];
+  const nameBytes=fileBytes.slice(9,9+nameLen);
+  const filename=new TextDecoder().decode(nameBytes);
+  let offset=9+nameLen;
+  if(originalLength===0) return {bytes:new Uint8Array(0), filename};
+  if(offset>=fileBytes.length) throw new Error('Файл повреждён или обрезан');
+  const mode=fileBytes[offset];
+  offset+=1;
+  if(mode===1){
+    const symbol=fileBytes[offset];
+    return {bytes:new Uint8Array(originalLength).fill(symbol), filename};
+  } else if(mode===2){
+    const br=new BitReader(fileBytes, offset);
+    const root=deserializeTree(br);
+    const out=new Uint8Array(originalLength);
+    for(let i=0;i<originalLength;i++){
+      let node=root;
+      while(node.left||node.right){ const bit=br.readBit(); node=bit===0?node.left:node.right; }
+      out[i]=node.symbol;
+    }
+    return {bytes:out, filename};
+  }
+  throw new Error('Неизвестный режим внутри файла');
+}
+
+/* =========================================================
+   UI HELPERS
+   ========================================================= */
+function fmtBytes(n){
+  if(n<1024) return n+' Б';
+  if(n<1024*1024) return (n/1024).toFixed(1)+' КБ';
+  return (n/(1024*1024)).toFixed(2)+' МБ';
+}
+function symbolDisplay(code){
+  if(code===32) return {main:'␣', raw:'space'};
+  if(code===10) return {main:'⏎', raw:'\\n'};
+  if(code===9) return {main:'⇥', raw:'\\t'};
+  if(code>=33 && code<=126) return {main:String.fromCharCode(code), raw:'0x'+code.toString(16).padStart(2,'0')};
+  // try utf-8 multi-byte rendering isn't reliable per-byte; show hex for non-ascii
+  if(code>126) return {main:'0x'+code.toString(16).padStart(2,'0'), raw:'байт'};
+  return {main:'0x'+code.toString(16).padStart(2,'0'), raw:'ctrl'};
+}
+let toastTimer=null;
+function showToast(msg, type=''){
+  const t=document.getElementById('toast');
+  t.textContent=msg;
+  t.className='toast show'+(type?' '+type:'');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>{ t.className='toast'+(type?' '+type:''); },3200);
+}
+function downloadBlob(bytes, filename){
+  const blob=new Blob([bytes], {type:'application/octet-stream'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download=filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+function addHistory(entries, item){
+  entries.unshift(item);
+  if(entries.length>12) entries.pop();
+  renderHistory(entries);
+}
+function renderHistory(entries){
+  const el=document.getElementById('historyList');
+  if(entries.length===0){ el.innerHTML='<div class="history-empty">Здесь появятся ваши сжатия и распаковки за сессию.</div>'; return; }
+  el.innerHTML = entries.map(e=>`
+    <div class="history-item">
+      <span class="h-action mono">${e.action}</span>
+      <span class="h-delta mono" style="color:${e.color}">${e.delta}</span>
+    </div>`).join('');
+}
+const historyEntries=[];
+
+/* =========================================================
+   TREE VISUALIZATION (SVG)
+   ========================================================= */
+function layoutTree(root){
+  const leaves=[];
+  (function walk(n){
+    if(!n.left && !n.right){ leaves.push(n); return; }
+    if(n.left) walk(n.left);
+    if(n.right) walk(n.right);
+  })(root);
+  leaves.forEach((n,i)=>{ n._x = i; });
+  function setX(n){
+    if(!n.left && !n.right) return n._x;
+    const xs=[];
+    if(n.left) xs.push(setX(n.left));
+    if(n.right) xs.push(setX(n.right));
+    n._x = xs.reduce((a,b)=>a+b,0)/xs.length;
+    return n._x;
+  }
+  setX(root);
+  let maxDepth=0;
+  (function depth(n,d){ maxDepth=Math.max(maxDepth,d); if(n.left) depth(n.left,d+1); if(n.right) depth(n.right,d+1); })(root,0);
+  return { leavesCount: leaves.length, maxDepth };
+}
+
+function renderTreeSvg(svgEl, root, opts={}){
+  svgEl.innerHTML='';
+  if(!root){
+    return;
+  }
+  const W=1000, topPad=28, bottomPad=30;
+  const {leavesCount, maxDepth} = layoutTree(root);
+  const H = 260;
+  const usableH = H - topPad - bottomPad;
+  const depthGap = maxDepth>0 ? usableH/maxDepth : 0;
+  const xScale = leavesCount>1 ? (W-60)/(leavesCount-1) : 0;
+  const xOffset = leavesCount>1 ? 30 : W/2;
+
+  function pos(n, depth){
+    const x = leavesCount>1 ? xOffset + n._x*xScale : W/2;
+    const y = topPad + depth*depthGap;
+    return [x,y];
+  }
+
+  const ns='http://www.w3.org/2000/svg';
+  const linesGroup=document.createElementNS(ns,'g');
+  const nodesGroup=document.createElementNS(ns,'g');
+
+  function draw(n, depth, parentPos, bit){
+    const [x,y]=pos(n,depth);
+    if(parentPos){
+      const line=document.createElementNS(ns,'line');
+      line.setAttribute('x1',parentPos[0]); line.setAttribute('y1',parentPos[1]+10);
+      line.setAttribute('x2',x); line.setAttribute('y2',y-10);
+      line.setAttribute('class','edge-line');
+      linesGroup.appendChild(line);
+      const mx=(parentPos[0]+x)/2, my=(parentPos[1]+y)/2;
+      const lbl=document.createElementNS(ns,'text');
+      lbl.setAttribute('x',mx); lbl.setAttribute('y',my-4);
+      lbl.setAttribute('class', bit===0?'edge-label-0':'edge-label-1');
+      lbl.textContent=bit;
+      linesGroup.appendChild(lbl);
+    }
+    const isLeaf = !n.left && !n.right;
+    const g=document.createElementNS(ns,'g');
+    g.setAttribute('class', isLeaf?'node-leaf':'node-internal');
+    const circle=document.createElementNS(ns,'circle');
+    circle.setAttribute('cx',x); circle.setAttribute('cy',y); circle.setAttribute('r', isLeaf?15:10);
+    g.appendChild(circle);
+    const label=document.createElementNS(ns,'text');
+    label.setAttribute('x',x); label.setAttribute('y', isLeaf? y+4 : y+3);
+    label.setAttribute('class','node-label');
+    if(isLeaf){
+      const d=symbolDisplay(n.symbol);
+      label.textContent=d.main;
+    } else {
+      label.textContent='';
+    }
+    g.appendChild(label);
+    if(isLeaf){
+      const sub=document.createElementNS(ns,'text');
+      sub.setAttribute('x',x); sub.setAttribute('y',y+26);
+      sub.setAttribute('class','node-sub');
+      sub.textContent=n.freq;
+      g.appendChild(sub);
+    }
+    nodesGroup.appendChild(g);
+    if(n.left) draw(n.left, depth+1, [x,y], 0);
+    if(n.right) draw(n.right, depth+1, [x,y], 1);
+  }
+  draw(root,0,null,null);
+  svgEl.appendChild(linesGroup);
+  svgEl.appendChild(nodesGroup);
+}
+
+/* =========================================================
+   STATE + WIRING
+   ========================================================= */
+let currentFileBytes=null, currentFileName=null;
+let lastCompress=null; // {fileBytes, stats, sourceName}
+let decompFileBytes=null, decompFileName=null;
+
+const textInput=document.getElementById('textInput');
+const heroSrcLabel=document.getElementById('heroSrcLabel');
+const treeSvgHero=document.getElementById('treeSvgHero');
+const bitstreamPreview=document.getElementById('bitstreamPreview');
+
+function bitsPreviewHtml(codes, bytes, maxBits=240){
+  let out='', count=0;
+  for(let i=0;i<bytes.length && count<maxBits;i++){
+    const code=codes.get(bytes[i]);
+    if(!code) continue;
+    for(const ch of code){
+      out += `<span class="b${ch}">${ch}</span>`;
+      count++;
+      if(count>=maxBits) break;
+    }
+  }
+  return out || '<span class="b0">…</span>';
+}
+
+function updateLiveTree(){
+  const tab = document.querySelector('.tab-btn.active').dataset.tab;
+  let bytes;
+  let label;
+  if(tab==='text'){
+    bytes = new TextEncoder().encode(textInput.value);
+    label = textInput.value.trim() ? '«'+textInput.value.trim().slice(0,60)+(textInput.value.length>60?'…':'')+'»' : 'введите текст…';
+  } else {
+    bytes = currentFileBytes;
+    label = currentFileName ? currentFileName : 'загрузите файл…';
+  }
+  heroSrcLabel.textContent = label;
+  if(!bytes || bytes.length===0){
+    renderTreeSvg(treeSvgHero, null);
+    bitstreamPreview.innerHTML='<span class="b0">…</span>';
+    updateStats(null);
+    updateCodeTable(null);
+    return;
+  }
+  const {stats} = huffCompress(bytes, '');
+  renderTreeSvg(treeSvgHero, stats.root);
+  bitstreamPreview.innerHTML = bitsPreviewHtml(stats.codes, bytes);
+  updateStats(stats);
+  updateCodeTable(stats);
+}
+
+function updateStats(stats){
+  if(!stats || stats.originalSize===0){
+    document.getElementById('statOriginal').textContent='0 Б';
+    document.getElementById('statCompressed').textContent='0 Б';
+    document.getElementById('statSavings').textContent='0%';
+    document.getElementById('statUnique').textContent='0';
+    document.getElementById('effLabel').textContent='—';
+    document.getElementById('effFill').style.width='0%';
+    return;
+  }
+  document.getElementById('statOriginal').textContent=fmtBytes(stats.originalSize);
+  document.getElementById('statCompressed').textContent=fmtBytes(stats.compressedSize);
+  const savings = stats.originalSize>0 ? (1 - stats.compressedSize/stats.originalSize)*100 : 0;
+  const savingsEl=document.getElementById('statSavings');
+  savingsEl.textContent=(savings>=0?'':'')+savings.toFixed(1)+'%';
+  savingsEl.className='val mono '+(savings>0?'good':'bad');
+  document.getElementById('statUnique').textContent=stats.unique;
+
+  const efficiency = stats.avgLen>0 ? (stats.entropy/stats.avgLen)*100 : 100;
+  document.getElementById('effLabel').textContent = stats.avgLen>0
+    ? `${stats.avgLen.toFixed(2)} бит/символ (энтропия ${stats.entropy.toFixed(2)}) — ${efficiency.toFixed(0)}%`
+    : '—';
+  document.getElementById('effFill').style.width = Math.min(100,efficiency)+'%';
+}
+
+function updateCodeTable(stats){
+  const body=document.getElementById('codeTableBody');
+  if(!stats || !stats.freqArr || stats.freqArr.length===0){
+    body.innerHTML='<tr><td colspan="4" style="color:var(--text-faint);padding:14px 12px;">Нет данных</td></tr>';
+    return;
+  }
+  const rows = stats.freqArr.slice(0,256).map(({symbol,freq})=>{
+    const code = stats.codes.get(symbol) || '';
+    const d = symbolDisplay(symbol);
+    const bitsHtml = code.split('').map(b=>`<span class="b${b}">${b}</span>`).join('');
+    return `<tr>
+      <td class="sym-cell">${d.main} <span class="raw">${d.raw}</span></td>
+      <td>${freq}</td>
+      <td class="code-bits">${bitsHtml}</td>
+      <td>${code.length}</td>
+    </tr>`;
+  }).join('');
+  body.innerHTML=rows;
+}
+
+/* ---- tabs ---- */
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelector(`.tab-panel[data-panel="${btn.dataset.tab}"]`).classList.add('active');
+    updateLiveTree();
+  });
+});
+
+/* ---- text input ---- */
+let debounceTimer=null;
+textInput.addEventListener('input', ()=>{
+  clearTimeout(debounceTimer);
+  debounceTimer=setTimeout(updateLiveTree, 160);
+});
+
+document.getElementById('randomizeBtn').addEventListener('click', ()=>{
+  const samples=[
+    'Это пример текста для архивации методом Хаффмана. Чем чаще буква — тем короче её код.',
+    'aaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbccccccccdddddeee',
+    'Привет, мир! Алгоритмы сжатия данных — это красиво и полезно одновременно.',
+    'to be or not to be, that is the question whether tis nobler in the mind to suffer'
+  ];
+  textInput.value = samples[Math.floor(Math.random()*samples.length)];
+  updateLiveTree();
+});
+
+/* ---- file dropzone (compress) ---- */
+const dropzone=document.getElementById('dropzone');
+const fileInput=document.getElementById('fileInput');
+const fileChip=document.getElementById('fileChip');
+const fileChipName=document.getElementById('fileChipName');
+
+function setCompressFile(file){
+  const reader=new FileReader();
+  reader.onload=()=>{
+    currentFileBytes=new Uint8Array(reader.result);
+    currentFileName=file.name;
+    fileChipName.textContent = file.name+' · '+fmtBytes(file.size);
+    fileChip.style.display='flex';
+    dropzone.style.display='none';
+    updateLiveTree();
+  };
+  reader.readAsArrayBuffer(file);
+}
+dropzone.addEventListener('dragover', e=>{ e.preventDefault(); dropzone.classList.add('drag'); });
+dropzone.addEventListener('dragleave', ()=>dropzone.classList.remove('drag'));
+dropzone.addEventListener('drop', e=>{
+  e.preventDefault(); dropzone.classList.remove('drag');
+  if(e.dataTransfer.files.length) setCompressFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', ()=>{ if(fileInput.files.length) setCompressFile(fileInput.files[0]); });
+document.getElementById('fileChipRemove').addEventListener('click', (e)=>{
+  e.stopPropagation();
+  currentFileBytes=null; currentFileName=null; fileInput.value='';
+  fileChip.style.display='none'; dropzone.style.display='block';
+  updateLiveTree();
+});
+
+/* ---- compress action ---- */
+document.getElementById('compressBtn').addEventListener('click', ()=>{
+  const tab=document.querySelector('.tab-btn.active').dataset.tab;
+  let bytes, name;
+  if(tab==='text'){
+    if(!textInput.value){ showToast('Введите текст для сжатия','error'); return; }
+    bytes=new TextEncoder().encode(textInput.value);
+    name='text.txt';
+  } else {
+    if(!currentFileBytes){ showToast('Выберите файл для сжатия','error'); return; }
+    bytes=currentFileBytes; name=currentFileName;
+  }
+  const {fileBytes, stats} = huffCompress(bytes, name);
+  const outName = name.replace(/\.[^/.]+$/,'') + '.huff';
+  downloadBlob(fileBytes, outName);
+  const savings = stats.originalSize>0 ? (1-stats.compressedSize/stats.originalSize)*100 : 0;
+  addHistory(historyEntries, {
+    action:'Сжато: '+name+' → '+outName,
+    delta: fmtBytes(stats.originalSize)+' → '+fmtBytes(stats.compressedSize)+' ('+(savings>=0?'−':'+')+Math.abs(savings).toFixed(0)+'%)',
+    color: savings>0 ? 'var(--good)' : 'var(--bad)'
+  });
+  showToast('Файл сжат и скачан: '+outName, 'success');
+});
+
+/* ---- decompress dropzone ---- */
+const dropzoneD=document.getElementById('dropzoneDecomp');
+const fileInputD=document.getElementById('fileInputDecomp');
+const fileChipD=document.getElementById('fileChipDecomp');
+const fileChipDName=document.getElementById('fileChipDecompName');
+const decompressBtn=document.getElementById('decompressBtn');
+
+function setDecompFile(file){
+  const reader=new FileReader();
+  reader.onload=()=>{
+    decompFileBytes=new Uint8Array(reader.result);
+    decompFileName=file.name;
+    fileChipDName.textContent=file.name+' · '+fmtBytes(file.size);
+    fileChipD.style.display='flex';
+    dropzoneD.style.display='none';
+    decompressBtn.disabled=false;
+  };
+  reader.readAsArrayBuffer(file);
+}
+dropzoneD.addEventListener('dragover', e=>{ e.preventDefault(); dropzoneD.classList.add('drag'); });
+dropzoneD.addEventListener('dragleave', ()=>dropzoneD.classList.remove('drag'));
+dropzoneD.addEventListener('drop', e=>{
+  e.preventDefault(); dropzoneD.classList.remove('drag');
+  if(e.dataTransfer.files.length) setDecompFile(e.dataTransfer.files[0]);
+});
+fileInputD.addEventListener('change', ()=>{ if(fileInputD.files.length) setDecompFile(fileInputD.files[0]); });
+document.getElementById('fileChipDecompRemove').addEventListener('click', (e)=>{
+  e.stopPropagation();
+  decompFileBytes=null; decompFileName=null; fileInputD.value='';
+  fileChipD.style.display='none'; dropzoneD.style.display='block';
+  decompressBtn.disabled=true;
+  document.getElementById('decompResult').style.display='none';
+});
+
+decompressBtn.addEventListener('click', ()=>{
+  if(!decompFileBytes){ showToast('Выберите .huff файл','error'); return; }
+  let result;
+  try{
+    result = huffDecompress(decompFileBytes);
+  } catch(err){
+    showToast(err.message, 'error');
+    return;
+  }
+  const outName = result.filename || 'restored.bin';
+  downloadBlob(result.bytes, outName);
+  document.getElementById('decompResult').style.display='block';
+  document.getElementById('dStatSize').textContent=fmtBytes(result.bytes.length);
+  document.getElementById('dStatName').textContent=outName;
+
+  let previewText='';
+  try{
+    const decoder=new TextDecoder('utf-8', {fatal:true});
+    previewText = decoder.decode(result.bytes.slice(0,2000));
+    if(result.bytes.length>2000) previewText+=' …';
+  } catch(e){
+    previewText = '[бинарные данные — предпросмотр текста недоступен]';
+  }
+  document.getElementById('decompPreview').textContent = previewText || '[файл пуст]';
+
+  addHistory(historyEntries, {
+    action:'Распаковано: '+decompFileName+' → '+outName,
+    delta: fmtBytes(result.bytes.length),
+    color: 'var(--bit0)'
+  });
+  showToast('Файл восстановлен и скачан: '+outName, 'success');
+});
+
+/* ---- init ---- */
+updateLiveTree();
+</script>
+</body>
+</html>
